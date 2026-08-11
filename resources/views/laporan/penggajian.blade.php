@@ -1,0 +1,58 @@
+@extends('layouts.app')
+@section('content')
+<div class="mb-4">
+    <h4 class="fw-bold mb-0">Laporan Penggajian</h4>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-3">
+        <form method="GET" class="row g-2 align-items-center">
+            <div class="col-auto">
+                <i class="bi bi-calendar3 text-muted ms-2 me-2"></i>
+            </div>
+            <div class="col-auto">
+                <input type="month" name="start" value="{{ $start ?? date('Y-m') }}" class="form-control border-0 bg-light">
+            </div>
+            <div class="col-auto text-muted">s/d</div>
+            <div class="col-auto">
+                <input type="month" name="end" value="{{ $end ?? date('Y-m') }}" class="form-control border-0 bg-light">
+            </div>
+            <div class="col-auto">
+                <button class="btn btn-secondary shadow-sm"><i class="bi bi-funnel-fill me-1"></i> Filter</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="alert alert-primary border-0 shadow-sm rounded-4 mb-4 d-inline-block px-4 py-3">
+    <div class="text-uppercase small fw-bold text-primary mb-1">Total Penggajian</div>
+    <div class="fs-4 fw-bold">Rp {{ number_format($total, 0, ',', '.') }}</div>
+</div>
+
+<div class="card border-0">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-transparent mobile-cards mb-0">
+                <thead>
+                    <tr>
+                        <th>Periode</th>
+                        <th>Kategori</th>
+                        <th>Nominal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @forelse($data as $d)
+                    <tr>
+                        <td data-label="Periode">{{ $d->periode }}</td>
+                        <td data-label="Kategori"><span class="badge bg-secondary">{{ ucfirst($d->kategori) }}</span></td>
+                        <td data-label="Nominal" class="fw-semibold text-primary">Rp {{ number_format($d->nominal, 0, ',', '.') }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="3" class="text-center text-muted py-4">Tidak ada data.</td></tr>
+                @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+@endsection
