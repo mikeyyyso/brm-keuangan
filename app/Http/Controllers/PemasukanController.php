@@ -21,6 +21,27 @@ class PemasukanController extends Controller
             $query->where('status', $request->status);
         }
 
+        if ($request->filled('tanggal_dari') && $request->filled('tanggal_sampai')) {
+            $query->whereBetween('tanggal', [$request->tanggal_dari, $request->tanggal_sampai]);
+        } elseif ($request->filled('tanggal_dari')) {
+            $query->whereDate('tanggal', '>=', $request->tanggal_dari);
+        } elseif ($request->filled('tanggal_sampai')) {
+            $query->whereDate('tanggal', '<=', $request->tanggal_sampai);
+        } elseif ($request->filled('tanggal')) {
+            $query->whereDate('tanggal', $request->tanggal);
+        }
+
+        if ($request->filled('kategori_filter')) {
+            $kat = $request->kategori_filter;
+            if ($kat === 'penjualan_lokal') {
+                $query->where('kategori', 'penjualan')->where('jenis_penjualan', 'lokal');
+            } elseif ($kat === 'penjualan_daerah') {
+                $query->where('kategori', 'penjualan')->where('jenis_penjualan', 'daerah');
+            } else {
+                $query->where('kategori', $kat);
+            }
+        }
+
         $pemasukans = $query->paginate(15)->withQueryString();
 
         return view('pemasukan.index', compact('pemasukans'));
@@ -29,26 +50,65 @@ class PemasukanController extends Controller
     public function create()
     {
         $this->authorizePemilik();
-        return view('pemasukan.create');
+        $daerahList = \App\Models\Tarif::where('kategori', 'perjalanan')->pluck('jenis');
+        return view('pemasukan.create', compact('daerahList'));
     }
 
     public function store(Request $request)
     {
         $this->authorizePemilik();
 
-        $data = $request->validate([
+        $rules = [
             'tanggal' => 'required|date',
-            'jenis_penjualan' => 'required|in:lokal,daerah',
-            'nama_pelanggan' => 'required|string|max:255',
-            'kuantitas_kg' => 'required|numeric|min:0.01',
-            'daerah_tujuan' => 'nullable|required_if:jenis_penjualan,daerah|string|max:255',
+            'kategori' => 'required|in:penjualan,hibah,tambah_modal',
             'nominal' => 'required|numeric|min:1',
-        ]);
+        ];
+
+        if ($request->kategori === 'penjualan') {
+            $rules += [
+                'jenis_penjualan' => 'required|in:lokal,daerah',
+                'nama_pelanggan' => 'required|string|max:255',
+                'kuantitas_kg' => 'required|numeric|min:0.01',
+                'daerah_tujuan' => 'nullable|required_if:jenis_penjualan,daerah|string|max:255',
+            ];
+        } else {
+            $rules += [
+                'sumber_dana' => 'required|string|max:255',
+                'keterangan' => 'nullable|string',
+            ];
+        }
+
+        $data = $request->validate($rules);
+
+        if ($request->kategori === 'penjualan') {
+            $data['sumber_dana'] = null;
+            $data['keterangan'] = null;
+        } else {
+            $data['jenis_penjualan'] = null;
+            $data['nama_pelanggan'] = null;
+            $data['kuantitas_kg'] = null;
+            $data['daerah_tujuan'] = null;
+        }
 
         $data['id_user'] = auth()->id();
         $data['status'] = 'belum_diverifikasi';
 
-        Pemasukan::create($data);
+        $pemasukan = Pemasukan::create($data);
+
+        // Kirim notifikasi ke Bagian Keuangan
+        $keuanganUsers = \App\Models\User::where('role', 'bagian_keuangan')->get();
+        $nominalFormatted = number_format($pemasukan->nominal, 0, ',', '.');
+        $kategoriNama = ucfirst(str_replace('_', ' ', $pemasukan->kategori));
+        foreach ($keuanganUsers as $user) {
+            \App\Models\Notifikasi::kirim(
+                $user->id,
+                "Pemasukan Baru Perlu Verifikasi",
+                "Pemilik (" . auth()->user()->nama . ") menginput pemasukan kategori " . $kategoriNama . " sebesar Rp " . $nominalFormatted . ".",
+                route('pemasukan.index', ['status' => 'belum_diverifikasi']),
+                $pemasukan->id,
+                'App\\Models\\Pemasukan'
+            );
+        }
 
         return redirect()->route('pemasukan.index')->with('success', 'Transaksi pemasukan berhasil disimpan, menunggu verifikasi Bagian Keuangan.');
     }
@@ -68,19 +128,57 @@ class PemasukanController extends Controller
         abort_unless($pemasukan->id_user === auth()->id(), 403);
         abort_unless($pemasukan->status === 'perlu_diperbaiki', 403);
 
-        $data = $request->validate([
+        $rules = [
             'tanggal' => 'required|date',
-            'jenis_penjualan' => 'required|in:lokal,daerah',
-            'nama_pelanggan' => 'required|string|max:255',
-            'kuantitas_kg' => 'required|numeric|min:0.01',
-            'daerah_tujuan' => 'nullable|required_if:jenis_penjualan,daerah|string|max:255',
+            'kategori' => 'required|in:penjualan,hibah,tambah_modal',
             'nominal' => 'required|numeric|min:1',
-        ]);
+        ];
+
+        if ($request->kategori === 'penjualan') {
+            $rules += [
+                'jenis_penjualan' => 'required|in:lokal,daerah',
+                'nama_pelanggan' => 'required|string|max:255',
+                'kuantitas_kg' => 'required|numeric|min:0.01',
+                'daerah_tujuan' => 'nullable|required_if:jenis_penjualan,daerah|string|max:255',
+            ];
+        } else {
+            $rules += [
+                'sumber_dana' => 'required|string|max:255',
+                'keterangan' => 'nullable|string',
+            ];
+        }
+
+        $data = $request->validate($rules);
+
+        if ($request->kategori === 'penjualan') {
+            $data['sumber_dana'] = null;
+            $data['keterangan'] = null;
+        } else {
+            $data['jenis_penjualan'] = null;
+            $data['nama_pelanggan'] = null;
+            $data['kuantitas_kg'] = null;
+            $data['daerah_tujuan'] = null;
+        }
 
         $data['status'] = 'belum_diverifikasi';
         $data['catatan_penolakan'] = null;
 
         $pemasukan->update($data);
+
+        // Kirim notifikasi ke Bagian Keuangan
+        $keuanganUsers = \App\Models\User::where('role', 'bagian_keuangan')->get();
+        $nominalFormatted = number_format($pemasukan->nominal, 0, ',', '.');
+        $kategoriNama = ucfirst(str_replace('_', ' ', $pemasukan->kategori));
+        foreach ($keuanganUsers as $user) {
+            \App\Models\Notifikasi::kirim(
+                $user->id,
+                "Pemasukan Direvisi & Perlu Verifikasi",
+                "Pemilik (" . auth()->user()->nama . ") merevisi pemasukan " . $kategoriNama . " sebesar Rp " . $nominalFormatted . ".",
+                route('pemasukan.index', ['status' => 'belum_diverifikasi']),
+                $pemasukan->id,
+                'App\\Models\\Pemasukan'
+            );
+        }
 
         return redirect()->route('pemasukan.index')->with('success', 'Transaksi berhasil diperbarui dan dikirim ulang untuk verifikasi.');
     }
@@ -89,6 +187,12 @@ class PemasukanController extends Controller
     {
         $this->authorizeKeuangan();
         $pemasukan->verifikasi();
+
+        // Tandai notifikasi terkait yang ada di bagian keuangan sebagai sudah dibaca
+        \App\Models\Notifikasi::where('id_user', auth()->id())
+            ->where('related_id', $pemasukan->id)
+            ->where('related_type', 'App\\Models\\Pemasukan')
+            ->update(['is_read' => true]);
 
         return back()->with('success', 'Data pemasukan berhasil diverifikasi.');
     }
@@ -99,6 +203,23 @@ class PemasukanController extends Controller
 
         $request->validate(['catatan_penolakan' => 'required|string|max:500']);
         $pemasukan->tolak($request->catatan_penolakan);
+
+        // Tandai notifikasi revisi sebelumnya sebagai sudah dibaca (jika ada)
+        \App\Models\Notifikasi::where('id_user', auth()->id())
+            ->where('related_id', $pemasukan->id)
+            ->where('related_type', 'App\\Models\\Pemasukan')
+            ->update(['is_read' => true]);
+
+        // Kirim notifikasi ke Pemilik
+        $nominalFormatted = number_format($pemasukan->nominal, 0, ',', '.');
+        \App\Models\Notifikasi::kirim(
+            $pemasukan->id_user,
+            "Transaksi Pemasukan Ditolak",
+            "Transaksi pemasukan Anda senilai Rp " . $nominalFormatted . " ditolak dengan catatan: \"" . $request->catatan_penolakan . "\".",
+            route('pemasukan.index', ['status' => 'perlu_diperbaiki']),
+            $pemasukan->id,
+            'App\\Models\\Pemasukan'
+        );
 
         return back()->with('success', 'Data dikembalikan ke Pemilik untuk diperbaiki.');
     }

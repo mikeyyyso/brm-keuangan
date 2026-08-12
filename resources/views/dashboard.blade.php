@@ -1,54 +1,232 @@
 @extends('layouts.app')
+@section('title', 'Dashboard — SI Keuangan BRM')
 @section('content')
-<div class="mb-4">
-    <h3 class="fw-bold mb-1">Selamat datang, {{ auth()->user()->nama }}</h3>
-    <p class="text-muted">Ringkasan tugas keuangan Anda hari ini.</p>
+
+@php
+    $bulanIni   = \Carbon\Carbon::now()->month;
+    $tahunIni   = \Carbon\Carbon::now()->year;
+    $namaBulan  = \Carbon\Carbon::now()->translatedFormat('F Y');
+
+    $totalPemasukan   = \App\Models\Pemasukan::whereMonth('tanggal', $bulanIni)->whereYear('tanggal', $tahunIni)->where('status', 'terverifikasi')->sum('nominal');
+    $totalPengeluaran = \App\Models\Pengeluaran::whereMonth('tanggal', $bulanIni)->whereYear('tanggal', $tahunIni)->sum('nominal');
+    $kasbonOutstanding= \App\Models\Kasbon::sum('sisa');
+
+    $pendingPemasukan  = \App\Models\Pemasukan::where('status', 'belum_diverifikasi')->count();
+    $pendingPenggajian = \App\Models\Penggajian::where('status', 'diproses')->count();
+@endphp
+
+{{-- Page header --}}
+<div class="page-header d-print-none">
+    <div>
+        <h1 class="page-header-title">Dashboard</h1>
+        <p class="page-header-sub mb-0">Ringkasan keuangan {{ $namaBulan }}</p>
+    </div>
+    <span style="font-size:var(--text-xs);color:var(--ink-muted);">
+        <i class="bi bi-clock me-1"></i>{{ \Carbon\Carbon::now()->translatedFormat('l, d F Y') }}
+    </span>
 </div>
 
-<div class="row row-cols-1 row-cols-md-3 g-4">
-    <div class="col">
-        <div class="card h-100 hover-lift border-0">
-            <div class="card-body d-flex flex-column">
-                <div class="d-flex align-items-center mb-3">
-                    <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 48px; height: 48px;">
-                        <i class="bi bi-graph-up-arrow fs-4"></i>
-                    </div>
-                    <h5 class="card-title fw-semibold mb-0">Pemasukan</h5>
-                </div>
-                <p class="text-muted small flex-grow-1">Input & pantau transaksi penjualan lokal maupun daerah.</p>
-                <a href="{{ route('pemasukan.index') }}" class="btn btn-light w-100 mt-2 text-primary fw-semibold text-nowrap d-flex justify-content-center align-items-center gap-1">Buka Pemasukan <i class="bi bi-arrow-right"></i></a>
-            </div>
+{{-- ── ACTION PANEL ─────────────────────────────────────────── --}}
+@php
+    $hasAlertPemilik = auth()->user()->isPemilik() && ($pendingPemasukan > 0 || $needsFixIncomeCount > 0);
+    $hasAlertKeuangan = auth()->user()->isBagianKeuangan() && ($unverifiedIncomeCount > 0 || $unconfirmedPayrollCount > 0);
+@endphp
+
+@if($hasAlertPemilik || $hasAlertKeuangan)
+<div class="action-panel d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4 d-print-none">
+    <div>
+        <div class="fw-bold text-ochre mb-1" style="font-size:var(--text-sm);">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>Perlu Tindakan
         </div>
+        <p class="mb-0" style="font-size:var(--text-sm);color:var(--ink);">
+            @if(auth()->user()->isPemilik())
+                @if($pendingPemasukan > 0)
+                    <strong>{{ $pendingPemasukan }}</strong> pemasukan menunggu verifikasi.
+                @endif
+                @if($needsFixIncomeCount > 0)
+                    <strong>{{ $needsFixIncomeCount }}</strong> pemasukan ditolak (perlu diperbaiki).
+                @endif
+            @elseif(auth()->user()->isBagianKeuangan())
+                @if($unverifiedIncomeCount > 0)
+                    <strong>{{ $unverifiedIncomeCount }}</strong> pemasukan butuh verifikasi.
+                @endif
+                @if($unconfirmedPayrollCount > 0)
+                    <strong>{{ $unconfirmedPayrollCount }}</strong> penggajian belum dikonfirmasi.
+                @endif
+            @endif
+        </p>
     </div>
-    @if(auth()->user()->isBagianKeuangan())
-    <div class="col">
-        <div class="card h-100 hover-lift border-0">
-            <div class="card-body d-flex flex-column">
-                <div class="d-flex align-items-center mb-3">
-                    <div class="bg-danger bg-opacity-10 text-danger rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 48px; height: 48px;">
-                        <i class="bi bi-graph-down-arrow fs-4"></i>
-                    </div>
-                    <h5 class="card-title fw-semibold mb-0">Pengeluaran</h5>
-                </div>
-                <p class="text-muted small flex-grow-1">Catat bahan baku, produksi, sopir, dan biaya operasional lain.</p>
-                <a href="{{ route('pengeluaran.index') }}" class="btn btn-light w-100 mt-2 text-danger fw-semibold text-nowrap d-flex justify-content-center align-items-center gap-1">Buka Pengeluaran <i class="bi bi-arrow-right"></i></a>
-            </div>
-        </div>
+    <div class="d-flex gap-2 flex-wrap">
+        @if(auth()->user()->isPemilik() && $needsFixIncomeCount > 0)
+        <a href="{{ route('pemasukan.index', ['status' => 'perlu_diperbaiki']) }}"
+           class="btn btn-sm btn-danger text-white">
+            <i class="bi bi-pencil-square"></i> Perbaiki Pemasukan
+        </a>
+        @endif
+
+        @if(auth()->user()->isBagianKeuangan() && $unverifiedIncomeCount > 0)
+        <a href="{{ route('pemasukan.index', ['status' => 'belum_diverifikasi']) }}"
+           class="btn btn-sm btn-primary">
+            <i class="bi bi-check2-circle"></i> Verifikasi Pemasukan
+        </a>
+        @endif
+        @if(auth()->user()->isBagianKeuangan() && $unconfirmedPayrollCount > 0)
+        <a href="{{ route('penggajian.index') }}" class="btn btn-sm btn-light">
+            <i class="bi bi-people"></i> Lihat Penggajian
+        </a>
+        @endif
     </div>
-    <div class="col">
-        <div class="card h-100 hover-lift border-0">
-            <div class="card-body d-flex flex-column">
-                <div class="d-flex align-items-center mb-3">
-                    <div class="bg-success bg-opacity-10 text-success rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 48px; height: 48px;">
-                        <i class="bi bi-people fs-4"></i>
-                    </div>
-                    <h5 class="card-title fw-semibold mb-0">Penggajian</h5>
-                </div>
-                <p class="text-muted small flex-grow-1">Proses penggajian harian karyawan produksi dan sopir.</p>
-                <a href="{{ route('penggajian.index') }}" class="btn btn-light w-100 mt-2 text-success fw-semibold text-nowrap d-flex justify-content-center align-items-center gap-1">Buka Penggajian <i class="bi bi-arrow-right"></i></a>
-            </div>
-        </div>
-    </div>
-    @endif
 </div>
+@endif
+
+{{-- ── STAT CARDS ────────────────────────────────────────────── --}}
+<div class="row g-3 mb-4 d-print-none">
+    <div class="col-sm-6 col-lg-4">
+        <div class="stat-card">
+            <div class="stat-icon bg-moss-soft" style="color:var(--moss);">
+                <i class="bi bi-arrow-down-circle-fill"></i>
+            </div>
+            <div class="stat-label">Pemasukan Bulan Ini</div>
+            <div class="stat-value text-moss">
+                <span class="nominal-prefix">Rp</span>{{ number_format($totalPemasukan, 0, ',', '.') }}
+            </div>
+            <div style="font-size:var(--text-2xs);color:var(--ink-muted);margin-top:0.4rem;">
+                Hanya transaksi terverifikasi
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-4">
+        <div class="stat-card">
+            <div class="stat-icon bg-brick-soft" style="color:var(--brick);">
+                <i class="bi bi-arrow-up-circle-fill"></i>
+            </div>
+            <div class="stat-label">Pengeluaran Bulan Ini</div>
+            <div class="stat-value text-brick">
+                <span class="nominal-prefix">Rp</span>{{ number_format($totalPengeluaran, 0, ',', '.') }}
+            </div>
+            <div style="font-size:var(--text-2xs);color:var(--ink-muted);margin-top:0.4rem;">
+                Semua kategori pengeluaran
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-4">
+        <div class="stat-card">
+            <div class="stat-icon bg-ochre-soft" style="color:var(--ochre);">
+                <i class="bi bi-cash-stack"></i>
+            </div>
+            <div class="stat-label">Kasbon Outstanding</div>
+            <div class="stat-value text-ochre">
+                <span class="nominal-prefix">Rp</span>{{ number_format($kasbonOutstanding, 0, ',', '.') }}
+            </div>
+            <div style="font-size:var(--text-2xs);color:var(--ink-muted);margin-top:0.4rem;">
+                Total sisa pinjaman karyawan
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- ── CHART ─────────────────────────────────────────────────── --}}
+<div class="card d-print-none">
+    <div class="card-header">
+        <div class="d-flex align-items-center justify-content-between">
+            <div>
+                <h5 class="mb-0" style="font-family:var(--font-display);font-size:var(--text-base);">Grafik Keuangan 6 Bulan</h5>
+                <p class="mb-0 mt-1" style="font-size:var(--text-xs);color:var(--ink-muted);">
+                    Pemasukan terverifikasi vs total pengeluaran
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="card-body" style="padding-top:0.75rem !important;">
+        <div style="position:relative;height:300px;width:100%;">
+            <canvas id="financialChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<script src="{{ asset('js/chart.umd.js') }}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    var ctx = document.getElementById('financialChart');
+    if (!ctx) return;
+
+    var labels      = {!! json_encode($labels) !!};
+    var incomeData  = {!! json_encode($incomeData) !!};
+    var expenseData = {!! json_encode($expenseData) !!};
+
+    new Chart(ctx.getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'Pemasukan',
+                    data: incomeData,
+                    backgroundColor: 'rgba(74,107,62,0.75)',
+                    borderColor: 'rgba(74,107,62,1)',
+                    borderWidth: 1,
+                    borderRadius: 4,
+                    maxBarThickness: 32
+                },
+                {
+                    label: 'Pengeluaran',
+                    data: expenseData,
+                    backgroundColor: 'rgba(154,59,43,0.65)',
+                    borderColor: 'rgba(154,59,43,1)',
+                    borderWidth: 1,
+                    borderRadius: 4,
+                    maxBarThickness: 32
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'top',
+                    align: 'end',
+                    labels: {
+                        boxWidth: 10,
+                        usePointStyle: true,
+                        pointStyle: 'circle',
+                        font: { family: "'IBM Plex Sans', sans-serif", size: 12 }
+                    }
+                },
+                tooltip: {
+                    backgroundColor: '#1C1C18',
+                    titleFont: { family: "'IBM Plex Sans', sans-serif", size: 12, weight: '600' },
+                    bodyFont:  { family: "'IBM Plex Mono', monospace", size: 12 },
+                    padding: 12,
+                    callbacks: {
+                        label: function(ctx) {
+                            return ' ' + ctx.dataset.label + ': Rp ' + new Intl.NumberFormat('id-ID').format(ctx.parsed.y);
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    ticks: { font: { family: "'IBM Plex Sans', sans-serif", size: 11 } },
+                    border: { color: '#E2E0D8' }
+                },
+                y: {
+                    beginAtZero: true,
+                    grid: { color: '#E2E0D8', lineWidth: 1 },
+                    border: { display: false },
+                    ticks: {
+                        font: { family: "'IBM Plex Mono', monospace", size: 11 },
+                        callback: function(v) {
+                            if (v >= 1000000) return 'Rp ' + (v/1000000).toFixed(0) + 'Jt';
+                            if (v >= 1000)    return 'Rp ' + (v/1000).toFixed(0) + 'Rb';
+                            return 'Rp ' + v;
+                        }
+                    }
+                }
+            }
+        }
+    });
+});
+</script>
 @endsection

@@ -19,4 +19,9 @@ class User extends Authenticatable
     {
         return $this->role === 'bagian_keuangan';
     }
+
+    public function notifikasis()
+    {
+        return $this->hasMany(Notifikasi::class, 'id_user');
+    }
 }

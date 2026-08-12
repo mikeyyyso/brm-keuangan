@@ -1,74 +1,199 @@
 @extends('layouts.app')
+@section('title', 'Tambah Pengeluaran — SI Keuangan BRM')
 @section('content')
-<div class="mb-4">
-    <h4 class="fw-bold mb-0">Tambah Transaksi Pengeluaran</h4>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-header-title">Tambah Pengeluaran</h1>
+        <p class="page-header-sub mb-0">Catat transaksi pengeluaran baru</p>
+    </div>
+    <a href="{{ route('pengeluaran.index') }}" class="btn btn-light">
+        <i class="bi bi-arrow-left"></i> Kembali
+    </a>
 </div>
 
-<div class="card border-0 shadow-sm col-md-8">
-    <form method="POST" action="{{ route('pengeluaran.store') }}" class="card-body p-4">
-        @csrf
-        <div class="mb-3">
-            <label class="form-label fw-semibold">Tanggal</label>
-            <input type="date" name="tanggal" class="form-control" value="{{ old('tanggal', date('Y-m-d')) }}" required>
-        </div>
-        <div class="mb-3">
-            <label class="form-label fw-semibold">Kategori</label>
-            <select name="kategori" id="kategori" class="form-select" required>
-                <option value="">-- pilih kategori --</option>
-                <option value="bahan_baku">Bahan Baku</option>
-                <option value="biaya_produksi">Biaya Produksi (Giling/Muat/Bongkar)</option>
-                <option value="upah_sopir">Upah Sopir</option>
-                <option value="operasional_lain">Operasional Lain</option>
-            </select>
-        </div>
+<div class="row g-4">
 
-        <div id="field_manual" class="mb-3 d-none p-3 bg-light rounded-3 border">
-            <label class="form-label fw-semibold">Nominal (Rp)</label>
-            <input type="number" name="nominal" class="form-control mb-2">
-            <label class="form-label fw-semibold mt-2">Keterangan</label>
-            <input type="text" name="keterangan" class="form-control" placeholder="mis. beli jagung 500kg dari Supplier A">
-        </div>
+    {{-- ── KOLOM KIRI: FORM ─────────────────────────────────── --}}
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-body">
+                <form method="POST" action="{{ route('pengeluaran.store') }}">
+                    @csrf
 
-        <div id="field_produksi" class="mb-3 d-none p-3 bg-light rounded-3 border">
-            <label class="form-label fw-semibold">Jenis Produksi</label>
-            <select name="jenis_produksi" class="form-select mb-2">
-                <option value="giling">Giling (Rp 75/kg)</option>
-                <option value="muat">Muat (Rp 15/kg)</option>
-                <option value="bongkar">Bongkar (Rp 15/kg)</option>
-            </select>
-            <label class="form-label fw-semibold mt-2">Jumlah (kg)</label>
-            <input type="number" step="0.01" name="jumlah_kg" class="form-control">
-            <div class="form-text text-primary mt-2"><i class="bi bi-info-circle me-1"></i>Nominal dihitung otomatis oleh sistem berdasarkan tarif yang berlaku.</div>
-        </div>
+                    {{-- Tanggal --}}
+                    <div class="mb-4">
+                        <label for="tanggal" class="form-label">Tanggal Transaksi</label>
+                        <input type="date" id="tanggal" name="tanggal"
+                               class="form-control @error('tanggal') is-invalid @enderror"
+                               value="{{ old('tanggal', date('Y-m-d')) }}" required>
+                        @error('tanggal')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
 
-        <div id="field_sopir" class="mb-3 d-none p-3 bg-light rounded-3 border">
-            <label class="form-label fw-semibold">Jenis Perjalanan (Tujuan)</label>
-            <select name="jenis_perjalanan" class="form-select">
-                @foreach($tarifPerjalanan as $t)
-                    <option value="{{ $t->jenis }}">{{ ucfirst($t->jenis) }} (Rp {{ number_format($t->nominal_tarif, 0, ',', '.') }})</option>
-                @endforeach
-            </select>
-            <div class="form-text text-primary mt-2"><i class="bi bi-info-circle me-1"></i>Nominal dihitung otomatis oleh sistem berdasarkan tarif yang berlaku.</div>
-        </div>
+                    {{-- Kategori --}}
+                    <div class="mb-4">
+                        <label class="form-label">Kategori Pengeluaran</label>
+                        <div class="btn-group-segmented w-100">
+                            @foreach([
+                                ['bahan_baku',       'bi-box-seam-fill',     'Bahan Baku'],
+                                ['biaya_produksi',   'bi-gear-fill',         'Produksi'],
+                                ['upah_sopir',       'bi-truck',             'Upah Sopir'],
+                                ['operasional_lain', 'bi-three-dots-vertical','Lainnya'],
+                            ] as [$val, $icon, $label])
+                                <input type="radio" class="btn-check" name="kategori"
+                                       id="kat-{{ $val }}" value="{{ $val }}"
+                                       {{ old('kategori', 'bahan_baku') === $val ? 'checked' : '' }}>
+                                <label class="btn w-100" for="kat-{{ $val }}">
+                                    <i class="bi {{ $icon }}"></i>
+                                    <span class="d-none d-sm-inline ms-1">{{ $label }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                    </div>
 
-        <div class="mt-4">
-            <button class="btn btn-primary shadow-sm px-4"><i class="bi bi-save me-1"></i> Simpan Transaksi</button>
-            <a href="{{ route('pengeluaran.index') }}" class="btn btn-light ms-2">Batal</a>
+                    {{-- === BAHAN BAKU === --}}
+                    <div id="sec-bahan_baku" class="form-section">
+                        <div class="mb-3">
+                            <label for="keterangan_bk" class="form-label">Keterangan Bahan Baku</label>
+                            <input type="text" id="keterangan_bk" name="keterangan"
+                                   class="form-control @error('keterangan') is-invalid @enderror"
+                                   value="{{ old('keterangan') }}"
+                                   placeholder="mis. Jagung giling, bungkil kedelai, dedak...">
+                            @error('keterangan')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    </div>
+
+                    {{-- === BIAYA PRODUKSI === --}}
+                    <div id="sec-biaya_produksi" class="form-section hidden">
+                        <div class="mb-3">
+                            <label class="form-label">Jenis Produksi</label>
+                            <div class="btn-group-segmented">
+                                @foreach(['muat','bongkar','giling'] as $jp)
+                                    <input type="radio" class="btn-check" name="jenis_produksi"
+                                           id="jp-{{ $jp }}" value="{{ $jp }}"
+                                           {{ old('jenis_produksi', 'muat') === $jp ? 'checked' : '' }}>
+                                    <label class="btn" for="jp-{{ $jp }}">{{ ucfirst(str_replace('_',' ', $jp)) }}</label>
+                                @endforeach
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="jumlah_kg" class="form-label">Jumlah (kg)</label>
+                            <div class="input-group">
+                                <input type="number" id="jumlah_kg" name="jumlah_kg"
+                                       class="form-control @error('jumlah_kg') is-invalid @enderror"
+                                       value="{{ old('jumlah_kg') }}" step="0.01" min="0" placeholder="0.00">
+                                <span class="input-group-text">kg</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- === UPAH SOPIR === --}}
+                    <div id="sec-upah_sopir" class="form-section hidden">
+                        <div class="mb-3">
+                            <label for="id_karyawan" class="form-label">Nama Sopir</label>
+                            <select id="id_karyawan" name="id_karyawan"
+                                    class="form-select @error('id_karyawan') is-invalid @enderror">
+                                <option value="">-- Pilih Sopir --</option>
+                                @foreach($sopirList as $s)
+                                    <option value="{{ $s->id }}" {{ old('id_karyawan') == $s->id ? 'selected' : '' }}>
+                                        {{ $s->nama }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Jenis Perjalanan</label>
+                            <select name="jenis_perjalanan"
+                                    class="form-select @error('jenis_perjalanan') is-invalid @enderror">
+                                <option value="">-- Pilih Rute --</option>
+                                @foreach($tarifPerjalanan as $dt)
+                                    <option value="{{ $dt->jenis }}"
+                                            {{ old('jenis_perjalanan') === $dt->jenis ? 'selected' : '' }}>
+                                        {{ ucfirst($dt->jenis) }}
+                                        (Rp {{ number_format($dt->nominal_tarif, 0, ',', '.') }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    {{-- === OPERASIONAL LAIN === --}}
+                    <div id="sec-operasional_lain" class="form-section hidden">
+                        <div class="mb-3">
+                            <label for="keterangan_ol" class="form-label">Keterangan</label>
+                            <textarea id="keterangan_ol" name="keterangan" rows="3"
+                                      class="form-control @error('keterangan') is-invalid @enderror"
+                                      placeholder="Jelaskan jenis pengeluaran...">{{ old('keterangan') }}</textarea>
+                        </div>
+                    </div>
+
+                    {{-- Nominal --}}
+                    <div id="sec-nominal" class="mb-4">
+                        <label for="nominal" class="form-label">Nominal</label>
+                        <div class="input-group">
+                            <span class="input-group-text">Rp</span>
+                            <input type="number" id="nominal" name="nominal"
+                                   class="form-control @error('nominal') is-invalid @enderror"
+                                   value="{{ old('nominal') }}" step="1" min="0"
+                                   placeholder="0">
+                        </div>
+
+                        @error('nominal')
+                            <div class="text-brick mt-1" style="font-size:var(--text-xs);">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-lg"></i> Simpan Transaksi
+                        </button>
+                        <a href="{{ route('pengeluaran.index') }}" class="btn btn-light">Batal</a>
+                    </div>
+                </form>
+            </div>
         </div>
-    </form>
+    </div>
 </div>
 
 <script>
-const kategoriEl = document.getElementById('kategori');
-const fields = {
-    bahan_baku: document.getElementById('field_manual'),
-    operasional_lain: document.getElementById('field_manual'),
-    biaya_produksi: document.getElementById('field_produksi'),
-    upah_sopir: document.getElementById('field_sopir'),
-};
-kategoriEl.addEventListener('change', function () {
-    Object.values(fields).forEach(f => f.classList.add('d-none'));
-    if (fields[this.value]) fields[this.value].classList.remove('d-none');
+document.addEventListener('DOMContentLoaded', function () {
+    const katInputs = document.querySelectorAll('input[name="kategori"]');
+    const sections  = ['bahan_baku','biaya_produksi','upah_sopir','operasional_lain'];
+
+    function updateLayout() {
+        const kat = document.querySelector('input[name="kategori"]:checked')?.value || 'bahan_baku';
+        sections.forEach(sec => {
+            const el = document.getElementById('sec-' + sec);
+            if (el) {
+                const isHidden = (sec !== kat);
+                el.classList.toggle('hidden', isHidden);
+                
+                // Disable input pada section yang tersembunyi agar value tidak terkirim (menghindari duplikasi name)
+                const inputs = el.querySelectorAll('input, select, textarea');
+                inputs.forEach(input => {
+                    input.disabled = isHidden;
+                });
+            }
+        });
+
+        const nominalSec = document.getElementById('sec-nominal');
+        const nominalInput = document.getElementById('nominal');
+        if (kat === 'bahan_baku' || kat === 'operasional_lain') {
+            nominalSec.classList.remove('d-none');
+            nominalInput.required = true;
+        } else {
+            nominalSec.classList.add('d-none');
+            nominalInput.required = false;
+        }
+    }
+
+    katInputs.forEach(inp => inp.addEventListener('change', updateLayout));
+    updateLayout();
 });
 </script>
+
 @endsection

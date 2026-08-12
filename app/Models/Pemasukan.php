@@ -7,8 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 class Pemasukan extends Model
 {
     protected $fillable = [
-        'tanggal', 'jenis_penjualan', 'nama_pelanggan', 'kuantitas_kg',
-        'daerah_tujuan', 'nominal', 'status', 'catatan_penolakan', 'id_user',
+        'tanggal', 'kategori', 'jenis_penjualan', 'nama_pelanggan', 'kuantitas_kg',
+        'daerah_tujuan', 'sumber_dana', 'nominal', 'status', 'catatan_penolakan', 'id_user',
+        'keterangan',
     ];
 
     public function user()

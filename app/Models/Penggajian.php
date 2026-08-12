@@ -16,6 +16,11 @@ class Penggajian extends Model
         return $this->belongsTo(User::class, 'id_user');
     }
 
+    public function details()
+    {
+        return $this->hasMany(DetailPenggajian::class, 'id_penggajian');
+    }
+
     /**
      * Jumlahkan seluruh biaya_produksi (giling+muat+bongkar) pada tanggal tsb,
      * lalu bagi rata ke jumlah karyawan yang bekerja hari itu.

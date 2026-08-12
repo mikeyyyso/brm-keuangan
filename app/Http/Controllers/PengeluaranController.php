@@ -4,16 +4,27 @@ namespace App\Http\Controllers;
 
 use App\Models\Pengeluaran;
 use App\Models\Tarif;
+use App\Models\Karyawan;
 use Illuminate\Http\Request;
 
 class PengeluaranController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Pengeluaran::with(['user', 'tarif'])->orderByDesc('tanggal');
+        $query = Pengeluaran::with(['user', 'tarif', 'karyawan'])->orderByDesc('tanggal');
 
         if ($request->filled('kategori')) {
             $query->where('kategori', $request->kategori);
+        }
+
+        if ($request->filled('tanggal_dari') && $request->filled('tanggal_sampai')) {
+            $query->whereBetween('tanggal', [$request->tanggal_dari, $request->tanggal_sampai]);
+        } elseif ($request->filled('tanggal_dari')) {
+            $query->whereDate('tanggal', '>=', $request->tanggal_dari);
+        } elseif ($request->filled('tanggal_sampai')) {
+            $query->whereDate('tanggal', '<=', $request->tanggal_sampai);
+        } elseif ($request->filled('tanggal')) {
+            $query->whereDate('tanggal', $request->tanggal);
         }
 
         $pengeluarans = $query->paginate(15)->withQueryString();
@@ -24,8 +35,12 @@ class PengeluaranController extends Controller
     public function create()
     {
         $tarifPerjalanan = Tarif::where('kategori', 'perjalanan')->orderBy('jenis')->get();
+        $tarifProduksi = Tarif::where('kategori', 'produksi')->get()->keyBy('jenis');
+        
+        // Ambil daftar karyawan berjenis sopir yang aktif
+        $sopirList = Karyawan::where('jenis', 'sopir')->where('status_aktif', true)->orderBy('nama')->get();
 
-        return view('pengeluaran.create', compact('tarifPerjalanan'));
+        return view('pengeluaran.create', compact('tarifPerjalanan', 'tarifProduksi', 'sopirList'));
     }
 
     public function store(Request $request)
@@ -65,9 +80,13 @@ class PengeluaranController extends Controller
                 break;
 
             case 'upah_sopir':
-                $request->validate(['jenis_perjalanan' => 'required|string']);
+                $request->validate([
+                    'jenis_perjalanan' => 'required|string',
+                    'id_karyawan' => 'required|exists:karyawans,id', // Harus memilih sopir
+                ]);
                 $hasil = Pengeluaran::hitungNominalSopir($request->jenis_perjalanan);
                 $data['jenis_perjalanan'] = $request->jenis_perjalanan;
+                $data['id_karyawan'] = $request->id_karyawan;
                 $data['nominal'] = $hasil['nominal'];
                 $data['id_tarif'] = $hasil['id_tarif'];
                 break;

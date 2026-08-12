@@ -14,6 +14,22 @@ class TarifController extends Controller
         return view('tarif.index', compact('tarifs'));
     }
 
+    public function store(Request $request)
+    {
+        $request->validate([
+            'jenis' => 'required|string|max:255',
+            'nominal_tarif' => 'required|numeric|min:0',
+        ]);
+
+        Tarif::create([
+            'kategori' => 'perjalanan',
+            'jenis' => strtolower($request->jenis),
+            'nominal_tarif' => $request->nominal_tarif
+        ]);
+
+        return redirect()->route('tarif.index')->with('success', 'Daerah baru berhasil ditambahkan.');
+    }
+
     public function edit(Tarif $tarif)
     {
         return view('tarif.edit', compact('tarif'));

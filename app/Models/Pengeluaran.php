@@ -8,7 +8,7 @@ class Pengeluaran extends Model
 {
     protected $fillable = [
         'tanggal', 'kategori', 'jenis_produksi', 'jumlah_kg', 'jenis_perjalanan',
-        'id_tarif', 'nominal', 'keterangan', 'id_user',
+        'id_tarif', 'id_karyawan', 'nominal', 'keterangan', 'id_user',
     ];
 
     public function user()
@@ -19,6 +19,11 @@ class Pengeluaran extends Model
     public function tarif()
     {
         return $this->belongsTo(Tarif::class, 'id_tarif');
+    }
+
+    public function karyawan()
+    {
+        return $this->belongsTo(Karyawan::class, 'id_karyawan');
     }
 
     /**
