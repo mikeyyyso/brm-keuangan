@@ -51,7 +51,8 @@ class PemasukanController extends Controller
     {
         $this->authorizePemilik();
         $daerahList = \App\Models\Tarif::where('kategori', 'perjalanan')->pluck('jenis');
-        return view('pemasukan.create', compact('daerahList'));
+        $karyawans = \App\Models\Karyawan::where('status_aktif', true)->orderBy('nama')->get();
+        return view('pemasukan.create', compact('daerahList', 'karyawans'));
     }
 
     public function store(Request $request)
@@ -60,7 +61,7 @@ class PemasukanController extends Controller
 
         $rules = [
             'tanggal' => 'required|date',
-            'kategori' => 'required|in:penjualan,hibah,tambah_modal',
+            'kategori' => 'required|in:penjualan,hibah,tambah_modal,pelunasan_kasbon',
             'nominal' => 'required|numeric|min:1',
         ];
 
@@ -70,6 +71,12 @@ class PemasukanController extends Controller
                 'nama_pelanggan' => 'required|string|max:255',
                 'kuantitas_kg' => 'required|numeric|min:0.01',
                 'daerah_tujuan' => 'nullable|required_if:jenis_penjualan,daerah|string|max:255',
+            ];
+        } elseif ($request->kategori === 'pelunasan_kasbon') {
+            $rules += [
+                'id_karyawan' => 'required|exists:karyawans,id',
+                'sumber_dana' => 'nullable|string|max:255',
+                'keterangan' => 'nullable|string',
             ];
         } else {
             $rules += [
@@ -83,11 +90,15 @@ class PemasukanController extends Controller
         if ($request->kategori === 'penjualan') {
             $data['sumber_dana'] = null;
             $data['keterangan'] = null;
+            $data['id_karyawan'] = null;
         } else {
             $data['jenis_penjualan'] = null;
             $data['nama_pelanggan'] = null;
             $data['kuantitas_kg'] = null;
             $data['daerah_tujuan'] = null;
+            if ($request->kategori !== 'pelunasan_kasbon') {
+                $data['id_karyawan'] = null;
+            }
         }
 
         $data['id_user'] = auth()->id();
@@ -119,7 +130,10 @@ class PemasukanController extends Controller
         abort_unless($pemasukan->id_user === auth()->id(), 403);
         abort_unless($pemasukan->status === 'perlu_diperbaiki', 403, 'Data ini tidak dapat diedit.');
 
-        return view('pemasukan.edit', compact('pemasukan'));
+        $daerahList = \App\Models\Tarif::where('kategori', 'perjalanan')->pluck('jenis');
+        $karyawans = \App\Models\Karyawan::where('status_aktif', true)->orderBy('nama')->get();
+
+        return view('pemasukan.edit', compact('pemasukan', 'daerahList', 'karyawans'));
     }
 
     public function update(Request $request, Pemasukan $pemasukan)
@@ -130,7 +144,7 @@ class PemasukanController extends Controller
 
         $rules = [
             'tanggal' => 'required|date',
-            'kategori' => 'required|in:penjualan,hibah,tambah_modal',
+            'kategori' => 'required|in:penjualan,hibah,tambah_modal,pelunasan_kasbon',
             'nominal' => 'required|numeric|min:1',
         ];
 
@@ -140,6 +154,12 @@ class PemasukanController extends Controller
                 'nama_pelanggan' => 'required|string|max:255',
                 'kuantitas_kg' => 'required|numeric|min:0.01',
                 'daerah_tujuan' => 'nullable|required_if:jenis_penjualan,daerah|string|max:255',
+            ];
+        } elseif ($request->kategori === 'pelunasan_kasbon') {
+            $rules += [
+                'id_karyawan' => 'required|exists:karyawans,id',
+                'sumber_dana' => 'nullable|string|max:255',
+                'keterangan' => 'nullable|string',
             ];
         } else {
             $rules += [
@@ -153,11 +173,15 @@ class PemasukanController extends Controller
         if ($request->kategori === 'penjualan') {
             $data['sumber_dana'] = null;
             $data['keterangan'] = null;
+            $data['id_karyawan'] = null;
         } else {
             $data['jenis_penjualan'] = null;
             $data['nama_pelanggan'] = null;
             $data['kuantitas_kg'] = null;
             $data['daerah_tujuan'] = null;
+            if ($request->kategori !== 'pelunasan_kasbon') {
+                $data['id_karyawan'] = null;
+            }
         }
 
         $data['status'] = 'belum_diverifikasi';
@@ -187,6 +211,10 @@ class PemasukanController extends Controller
     {
         $this->authorizeKeuangan();
         $pemasukan->verifikasi();
+
+        if ($pemasukan->kategori === 'pelunasan_kasbon' && $pemasukan->id_karyawan) {
+            \App\Models\Kasbon::potongKasbon($pemasukan->id_karyawan, $pemasukan->nominal);
+        }
 
         // Tandai notifikasi terkait yang ada di bagian keuangan sebagai sudah dibaca
         \App\Models\Notifikasi::where('id_user', auth()->id())

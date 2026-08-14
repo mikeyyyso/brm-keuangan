@@ -78,6 +78,7 @@
                         @endif
                     </td>
                     <td data-label="Aksi" class="text-end">
+
                         <a href="{{ route('karyawan.edit', $k) }}"
                            class="btn btn-sm btn-light" title="Edit karyawan">
                             <i class="bi bi-pencil-fill"></i> Edit

@@ -41,10 +41,11 @@
                                 ['biaya_produksi',   'bi-gear-fill',         'Produksi'],
                                 ['upah_sopir',       'bi-truck',             'Upah Sopir'],
                                 ['operasional_lain', 'bi-three-dots-vertical','Lainnya'],
+                                ['kasbon',           'bi-cash-stack',        'Kasbon'],
                             ] as [$val, $icon, $label])
                                 <input type="radio" class="btn-check" name="kategori"
                                        id="kat-{{ $val }}" value="{{ $val }}"
-                                       {{ old('kategori', 'bahan_baku') === $val ? 'checked' : '' }}>
+                                       {{ old('kategori', request('kategori', 'bahan_baku')) === $val ? 'checked' : '' }}>
                                 <label class="btn w-100" for="kat-{{ $val }}">
                                     <i class="bi {{ $icon }}"></i>
                                     <span class="d-none d-sm-inline ms-1">{{ $label }}</span>
@@ -131,6 +132,28 @@
                         </div>
                     </div>
 
+                    {{-- === KASBON === --}}
+                    <div id="sec-kasbon" class="form-section hidden">
+                        <div class="mb-3">
+                            <label for="id_karyawan_kasbon" class="form-label">Pilih Karyawan</label>
+                            <select id="id_karyawan_kasbon" name="id_karyawan"
+                                    class="form-select @error('id_karyawan') is-invalid @enderror">
+                                <option value="">-- Pilih Karyawan --</option>
+                                @foreach($karyawanList as $k)
+                                    <option value="{{ $k->id }}" {{ old('id_karyawan') == $k->id ? 'selected' : '' }}>
+                                        {{ $k->nama }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="keterangan_kasbon" class="form-label">Keterangan Kasbon</label>
+                            <textarea id="keterangan_kasbon" name="keterangan" rows="2"
+                                      class="form-control @error('keterangan') is-invalid @enderror"
+                                      placeholder="Keterangan (opsional)...">{{ old('keterangan') }}</textarea>
+                        </div>
+                    </div>
+
                     {{-- Nominal --}}
                     <div id="sec-nominal" class="mb-4">
                         <label for="nominal" class="form-label">Nominal</label>
@@ -162,7 +185,7 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const katInputs = document.querySelectorAll('input[name="kategori"]');
-    const sections  = ['bahan_baku','biaya_produksi','upah_sopir','operasional_lain'];
+    const sections  = ['bahan_baku','biaya_produksi','upah_sopir','operasional_lain', 'kasbon'];
 
     function updateLayout() {
         const kat = document.querySelector('input[name="kategori"]:checked')?.value || 'bahan_baku';
@@ -182,7 +205,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const nominalSec = document.getElementById('sec-nominal');
         const nominalInput = document.getElementById('nominal');
-        if (kat === 'bahan_baku' || kat === 'operasional_lain') {
+        if (kat === 'bahan_baku' || kat === 'operasional_lain' || kat === 'kasbon') {
             nominalSec.classList.remove('d-none');
             nominalInput.required = true;
         } else {

@@ -15,7 +15,10 @@ class KaryawanController extends Controller
             $query->where('nama', 'like', '%' . $request->q . '%');
         }
 
-        $karyawans = $query->orderBy('nama')->paginate(15)->withQueryString();
+        $karyawans = $query->orderByRaw("FIELD(jenis, 'kepala_gudang', 'produksi', 'sopir')")
+                           ->orderBy('nama')
+                           ->paginate(15)
+                           ->withQueryString();
         return view('karyawan.index', compact('karyawans'));
     }
 

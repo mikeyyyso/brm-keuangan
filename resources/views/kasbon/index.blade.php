@@ -7,9 +7,7 @@
         <h1 class="page-header-title">Kasbon Karyawan</h1>
         <p class="page-header-sub mb-0">Catatan pinjaman karyawan & sisa hutang</p>
     </div>
-    <a href="{{ route('kasbon.create') }}" class="btn btn-primary">
-        <i class="bi bi-plus-lg"></i> Catat Pinjaman
-    </a>
+
 </div>
 
 {{-- Filter karyawan --}}

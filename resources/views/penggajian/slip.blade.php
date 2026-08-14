@@ -12,9 +12,17 @@
             {{ \Carbon\Carbon::parse($periode)->translatedFormat('d F Y') }}
         </p>
     </div>
-    <button onclick="window.print()" class="btn btn-primary">
-        <i class="bi bi-printer"></i> Cetak / Simpan PDF
-    </button>
+    @php
+        $adaDiproses = $details->contains(function ($dt) {
+            return $dt->penggajian->status === 'diproses';
+        });
+        $statusPenggajian = $adaDiproses ? 'diproses' : 'telah_dibayarkan';
+    @endphp
+    @if($statusPenggajian === 'telah_dibayarkan')
+        <button onclick="window.print()" class="btn btn-primary">
+            <i class="bi bi-printer"></i> Cetak / Simpan PDF
+        </button>
+    @endif
 </div>
 
 {{-- Slip cards (screen) --}}
@@ -149,6 +157,24 @@
     <a href="{{ route('penggajian.index') }}" class="btn btn-light">
         <i class="bi bi-arrow-left"></i> Kembali ke Penggajian
     </a>
+    
+    @if($statusPenggajian === 'diproses')
+        <form method="POST" action="{{ route('penggajian.konfirmasi', $periode) }}">
+            @csrf
+            <button class="btn btn-success" type="submit"
+                    onclick="return confirm('Konfirmasi pembayaran gaji tanggal {{ \Carbon\Carbon::parse($periode)->translatedFormat('d F Y') }}?')">
+                <i class="bi bi-credit-card-2-front"></i> Konfirmasi Pembayaran
+            </button>
+        </form>
+    @endif
 </div>
+
+@if(request('print') == 1 && $statusPenggajian === 'telah_dibayarkan')
+<script>
+    window.onload = function() {
+        window.print();
+    }
+</script>
+@endif
 
 @endsection

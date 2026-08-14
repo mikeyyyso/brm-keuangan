@@ -50,6 +50,11 @@
                             <label class="btn w-100" for="kat-modal">
                                 <i class="bi bi-bank2"></i> Tambah Modal
                             </label>
+                            <input type="radio" class="btn-check" name="kategori" id="kat-kasbon"
+                                   value="pelunasan_kasbon" {{ old('kategori') === 'pelunasan_kasbon' ? 'checked' : '' }}>
+                            <label class="btn w-100" for="kat-kasbon">
+                                <i class="bi bi-cash-stack"></i> Kasbon Tunai
+                            </label>
                         </div>
                         @error('kategori')
                             <div class="d-block text-brick mt-1" style="font-size:var(--text-xs);">{{ $message }}</div>
@@ -128,9 +133,22 @@
                         </div>
                     </div>
 
-                    {{-- === SECTION: HIBAH / TAMBAH MODAL === --}}
+                    {{-- === SECTION: HIBAH / TAMBAH MODAL / PELUNASAN KASBON === --}}
                     <div id="section-lainnya" class="form-section hidden">
-                        <div class="mb-3">
+                        <div class="mb-3" id="section-karyawan" style="display:none;">
+                            <label for="id_karyawan" class="form-label">Karyawan</label>
+                            <select id="id_karyawan" name="id_karyawan"
+                                    class="form-select @error('id_karyawan') is-invalid @enderror">
+                                <option value="">-- Pilih Karyawan --</option>
+                                @foreach($karyawans as $k)
+                                    <option value="{{ $k->id }}" {{ old('id_karyawan') == $k->id ? 'selected' : '' }}>{{ $k->nama }}</option>
+                                @endforeach
+                            </select>
+                            @error('id_karyawan')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                        <div class="mb-3" id="section-sumber-dana">
                             <label for="sumber_dana" class="form-label">Sumber Dana</label>
                             <input type="text" id="sumber_dana" name="sumber_dana"
                                    class="form-control @error('sumber_dana') is-invalid @enderror"
@@ -191,7 +209,10 @@ document.addEventListener('DOMContentLoaded', function () {
     const hrgInput      = document.getElementById('harga_per_kg');
     const calcPreview   = document.getElementById('calc-preview');
     const calcResult    = document.getElementById('calc-result');
-
+    const sectionKaryawan = document.getElementById('section-karyawan');
+    const idKaryawanInput = document.getElementById('id_karyawan');
+    const sectionSumberDana = document.getElementById('section-sumber-dana');
+    const sumberDanaInput = document.getElementById('sumber_dana');
 
     function updateLayout() {
         const kat = document.querySelector('input[name="kategori"]:checked')?.value;
@@ -204,11 +225,25 @@ document.addEventListener('DOMContentLoaded', function () {
             nominalInput.removeAttribute('required');
             // Daerah
             sectionDaerah.classList.toggle('hidden', jp !== 'daerah');
+            sectionKaryawan.style.display = 'none';
+            idKaryawanInput.removeAttribute('required');
         } else {
             sectionSell.classList.add('hidden');
             sectionLain.classList.remove('hidden');
             nominalWrap.style.display = '';
             nominalInput.setAttribute('required','required');
+            
+            if (kat === 'pelunasan_kasbon') {
+                sectionKaryawan.style.display = '';
+                idKaryawanInput.setAttribute('required','required');
+                sectionSumberDana.style.display = 'none';
+                sumberDanaInput.removeAttribute('required');
+            } else {
+                sectionKaryawan.style.display = 'none';
+                idKaryawanInput.removeAttribute('required');
+                sectionSumberDana.style.display = '';
+                sumberDanaInput.setAttribute('required','required');
+            }
         }
     }
 

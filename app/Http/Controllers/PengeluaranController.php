@@ -39,15 +39,17 @@ class PengeluaranController extends Controller
         
         // Ambil daftar karyawan berjenis sopir yang aktif
         $sopirList = Karyawan::where('jenis', 'sopir')->where('status_aktif', true)->orderBy('nama')->get();
+        // Ambil semua karyawan untuk kasbon
+        $karyawanList = Karyawan::where('status_aktif', true)->orderBy('nama')->get();
 
-        return view('pengeluaran.create', compact('tarifPerjalanan', 'tarifProduksi', 'sopirList'));
+        return view('pengeluaran.create', compact('tarifPerjalanan', 'tarifProduksi', 'sopirList', 'karyawanList'));
     }
 
     public function store(Request $request)
     {
         $request->validate([
             'tanggal' => 'required|date',
-            'kategori' => 'required|in:bahan_baku,biaya_produksi,upah_sopir,operasional_lain',
+            'kategori' => 'required|in:bahan_baku,biaya_produksi,upah_sopir,operasional_lain,kasbon',
         ]);
 
         $data = [
@@ -90,9 +92,31 @@ class PengeluaranController extends Controller
                 $data['nominal'] = $hasil['nominal'];
                 $data['id_tarif'] = $hasil['id_tarif'];
                 break;
+
+            case 'kasbon':
+                $request->validate([
+                    'id_karyawan' => 'required|exists:karyawans,id',
+                    'nominal' => 'required|numeric|min:1',
+                    'keterangan' => 'nullable|string|max:255',
+                ]);
+                $data['id_karyawan'] = $request->id_karyawan;
+                $data['nominal'] = $request->nominal;
+                $data['keterangan'] = $request->keterangan;
+                break;
         }
 
         Pengeluaran::create($data);
+
+        // Jika kategori kasbon, catat juga ke tabel kasbons
+        if ($request->kategori === 'kasbon') {
+            \App\Models\Kasbon::create([
+                'id_karyawan' => $request->id_karyawan,
+                'tanggal' => $request->tanggal,
+                'nominal' => $request->nominal,
+                'sisa' => $request->nominal,
+                'keterangan' => $request->keterangan,
+            ]);
+        }
 
         return redirect()->route('pengeluaran.index')->with('success', 'Transaksi pengeluaran berhasil disimpan.');
     }

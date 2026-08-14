@@ -21,6 +21,10 @@ class PenggajianController extends Controller
             $query->where('periode', 'like', $bulan . '%');
         }
 
+        if ($request->has('status')) {
+            $query->where('status', $request->get('status'));
+        }
+
         // Kelompokkan penggajian berdasarkan periode agar tampil per tanggal
         $penggajians = $query->orderByDesc('periode')
             ->get()
@@ -32,6 +36,7 @@ class PenggajianController extends Controller
     public function create(Request $request)
     {
         $periode = $request->get('periode', now()->toDateString());
+        $tipe = $request->get('tipe', 'harian');
 
         // Cari total biaya produksi & upah sopir
         $totalProduksi = Pengeluaran::where('tanggal', $periode)->where('kategori', 'biaya_produksi')->sum('nominal');
@@ -65,7 +70,7 @@ class PenggajianController extends Controller
         }
 
         return view('penggajian.create', compact(
-            'periode', 'totalProduksi', 'totalSopir', 'sudahDiprosesHarian', 'sudahDiprosesBulanan',
+            'periode', 'tipe', 'totalProduksi', 'totalSopir', 'sudahDiprosesHarian', 'sudahDiprosesBulanan',
             'karyawanProduksi', 'karyawanGudang', 'driverWages'
         ));
     }
@@ -217,7 +222,7 @@ class PenggajianController extends Controller
             }
         }
 
-        return redirect()->route('penggajian.index')->with('success', "Penggajian tanggal {$periode} berhasil diproses dengan status Diproses.");
+        return redirect()->route('penggajian.slip', ['periode' => $periode])->with('success', "Penggajian tanggal {$periode} berhasil diproses dengan status Diproses.");
     }
 
     public function konfirmasi($periode)

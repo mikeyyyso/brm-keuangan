@@ -4,12 +4,18 @@
 
 <div class="page-header">
     <div>
-        <h1 class="page-header-title">Penggajian Harian</h1>
+        <h1 class="page-header-title">Data Penggajian</h1>
         <p class="page-header-sub mb-0">Riwayat proses pembayaran gaji karyawan</p>
     </div>
-    <a href="{{ route('penggajian.create') }}" class="btn btn-primary">
-        <i class="bi bi-plus-lg"></i> Proses Penggajian
-    </a>
+    <div class="dropdown">
+        <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="bi bi-plus-lg"></i> Proses Penggajian
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="{{ route('penggajian.create', ['tipe' => 'harian']) }}">Gaji Harian (Produksi & Sopir)</a></li>
+            <li><a class="dropdown-item" href="{{ route('penggajian.create', ['tipe' => 'bulanan']) }}">Gaji Bulanan (Kep. Gudang)</a></li>
+        </ul>
+    </div>
 </div>
 
 {{-- Filter bulan --}}
@@ -41,8 +47,8 @@
             <tbody>
             @forelse($penggajians as $periode => $group)
                 @php
-                    $firstItem    = $group->first();
-                    $status       = $firstItem->status;
+                    $adaDiproses  = $group->contains('status', 'diproses');
+                    $status       = $adaDiproses ? 'diproses' : 'telah_dibayarkan';
                     $totalNominal = $group->sum('nominal');
                 @endphp
                 <tr>
@@ -86,18 +92,20 @@
                     </td>
                     <td data-label="Aksi" class="text-end">
                         <div class="d-inline-flex gap-2">
-                            <a href="{{ route('penggajian.slip', $periode) }}"
-                               class="btn btn-sm btn-light" title="Lihat Rincian / Slip Gaji">
-                                <i class="bi bi-file-earmark-text"></i> {{ $status === 'diproses' ? 'Rincian' : 'Slip' }}
-                            </a>
                             @if($status === 'diproses')
-                                <form method="POST" action="{{ route('penggajian.konfirmasi', $periode) }}">
-                                    @csrf
-                                    <button class="btn btn-sm btn-success" type="submit"
-                                            onclick="return confirm('Konfirmasi pembayaran gaji tanggal {{ $periode }}?')">
-                                        <i class="bi bi-credit-card-2-front"></i> Konfirmasi Bayar
-                                    </button>
-                                </form>
+                                <a href="{{ route('penggajian.slip', $periode) }}"
+                                   class="btn btn-sm btn-light" title="Lihat Rincian Penggajian">
+                                    <i class="bi bi-file-earmark-text"></i> Rincian
+                                </a>
+                            @else
+                                <a href="{{ route('penggajian.slip', $periode) }}"
+                                   class="btn btn-sm btn-light" title="Lihat Rincian Penggajian">
+                                    <i class="bi bi-file-earmark-text"></i> Rincian
+                                </a>
+                                <button type="button" onclick="printSlip('{{ route('penggajian.slip', ['periode' => $periode, 'print' => 1]) }}')"
+                                   class="btn btn-sm btn-primary" title="Cetak Slip Gaji">
+                                    <i class="bi bi-printer"></i> Slip
+                                </button>
                             @endif
                         </div>
                     </td>
@@ -118,4 +126,17 @@
     </div>
 </div>
 
+<script>
+function printSlip(url) {
+    let iframe = document.getElementById('print-iframe');
+    if (!iframe) {
+        iframe = document.createElement('iframe');
+        iframe.id = 'print-iframe';
+        iframe.style.display = 'none';
+        document.body.appendChild(iframe);
+    }
+    // We append the URL. The iframe will execute window.print() on load because of ?print=1
+    iframe.src = url;
+}
+</script>
 @endsection

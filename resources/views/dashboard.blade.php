@@ -71,7 +71,7 @@
         </a>
         @endif
         @if(auth()->user()->isBagianKeuangan() && $unconfirmedPayrollCount > 0)
-        <a href="{{ route('penggajian.index') }}" class="btn btn-sm btn-light">
+        <a href="{{ route('penggajian.index', ['status' => 'diproses']) }}" class="btn btn-sm btn-light">
             <i class="bi bi-people"></i> Lihat Penggajian
         </a>
         @endif

@@ -24,6 +24,9 @@
 
                 <input type="radio" class="btn-check" name="kategori" id="kategori_modal" value="tambah_modal" {{ old('kategori', $pemasukan->kategori) == 'tambah_modal' ? 'checked' : '' }}>
                 <label class="btn w-100" for="kategori_modal">Tambah Modal</label>
+
+                <input type="radio" class="btn-check" name="kategori" id="kategori_kasbon" value="pelunasan_kasbon" {{ old('kategori', $pemasukan->kategori) == 'pelunasan_kasbon' ? 'checked' : '' }}>
+                <label class="btn w-100" for="kategori_kasbon">Kasbon Tunai</label>
             </div>
         </div>
 
@@ -67,9 +70,18 @@
             </div>
         </div>
 
-        <!-- Bagian Field untuk HIBAH / TAMBAH MODAL -->
+        <!-- Bagian Field untuk HIBAH / TAMBAH MODAL / PELUNASAN KASBON -->
         <div id="wrapper_non_penjualan" class="dynamic-wrapper">
-            <div class="mb-3">
+            <div class="mb-3" id="wrapper_karyawan" style="display:none;">
+                <label for="id_karyawan" class="form-label fw-semibold">Karyawan</label>
+                <select name="id_karyawan" id="id_karyawan" class="form-select">
+                    <option value="">-- Pilih Karyawan --</option>
+                    @foreach($karyawans as $k)
+                        <option value="{{ $k->id }}" {{ old('id_karyawan', $pemasukan->id_karyawan) == $k->id ? 'selected' : '' }}>{{ $k->nama }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="mb-3" id="wrapper_sumber_dana">
                 <label class="form-label fw-semibold" id="label_sumber_dana">Sumber Dana</label>
                 <input type="text" name="sumber_dana" id="sumber_dana" class="form-control" value="{{ old('sumber_dana', $pemasukan->sumber_dana) }}" placeholder="mis. Hibah Yayasan Peduli / Investasi Pemilik B">
             </div>
@@ -101,6 +113,9 @@ document.addEventListener("DOMContentLoaded", function () {
     var inputKuantitas = document.getElementById('kuantitas_kg');
     var inputSumberDana = document.getElementById('sumber_dana');
     var labelSumberDana = document.getElementById('label_sumber_dana');
+    var wrapperKaryawan = document.getElementById('wrapper_karyawan');
+    var inputKaryawan = document.getElementById('id_karyawan');
+    var wrapperSumberDana = document.getElementById('wrapper_sumber_dana');
 
     function animateHeight(element, show) {
         if (show) {
@@ -141,14 +156,28 @@ document.addEventListener("DOMContentLoaded", function () {
             
             inputNamaPelanggan.removeAttribute('required');
             inputKuantitas.removeAttribute('required');
-            inputSumberDana.setAttribute('required', 'required');
 
             if (kategori === 'hibah') {
                 labelSumberDana.textContent = 'Sumber Dana (Pemberi Hibah)';
                 inputSumberDana.setAttribute('placeholder', 'mis. Hibah Bantuan Usaha Mikro');
-            } else {
+            } else if (kategori === 'tambah_modal') {
                 labelSumberDana.textContent = 'Pemberi Modal / Investor';
                 inputSumberDana.setAttribute('placeholder', 'mis. Penambahan Modal Bapak Didin');
+            } else {
+                labelSumberDana.textContent = 'Sumber Dana';
+                inputSumberDana.setAttribute('placeholder', 'mis. Pembayaran tunai');
+            }
+
+            if (kategori === 'pelunasan_kasbon') {
+                wrapperKaryawan.style.display = 'block';
+                inputKaryawan.setAttribute('required', 'required');
+                wrapperSumberDana.style.display = 'none';
+                inputSumberDana.removeAttribute('required');
+            } else {
+                wrapperKaryawan.style.display = 'none';
+                inputKaryawan.removeAttribute('required');
+                wrapperSumberDana.style.display = 'block';
+                inputSumberDana.setAttribute('required', 'required');
             }
         }
     }
@@ -181,12 +210,26 @@ document.addEventListener("DOMContentLoaded", function () {
         
         inputNamaPelanggan.removeAttribute('required');
         inputKuantitas.removeAttribute('required');
-        inputSumberDana.setAttribute('required', 'required');
+        
         
         if (initialVal === 'hibah') {
             labelSumberDana.textContent = 'Sumber Dana (Pemberi Hibah)';
-        } else {
+        } else if (initialVal === 'tambah_modal') {
             labelSumberDana.textContent = 'Pemberi Modal / Investor';
+        } else {
+            labelSumberDana.textContent = 'Sumber Dana';
+        }
+
+        if (initialVal === 'pelunasan_kasbon') {
+            wrapperKaryawan.style.display = 'block';
+            inputKaryawan.setAttribute('required', 'required');
+            wrapperSumberDana.style.display = 'none';
+            inputSumberDana.removeAttribute('required');
+        } else {
+            wrapperKaryawan.style.display = 'none';
+            inputKaryawan.removeAttribute('required');
+            wrapperSumberDana.style.display = 'block';
+            inputSumberDana.setAttribute('required', 'required');
         }
     }
 });

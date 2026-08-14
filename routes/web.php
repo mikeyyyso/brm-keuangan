@@ -63,8 +63,6 @@ Route::middleware('auth')->group(function () {
 
         // Kasbon Karyawan
         Route::get('/kasbon', [KasbonController::class, 'index'])->name('kasbon.index');
-        Route::get('/kasbon/create', [KasbonController::class, 'create'])->name('kasbon.create');
-        Route::post('/kasbon', [KasbonController::class, 'store'])->name('kasbon.store');
     });
 
     // Slip Gaji & Laporan bisa diakses Pemilik maupun Bagian Keuangan.

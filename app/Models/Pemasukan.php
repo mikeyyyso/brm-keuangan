@@ -9,12 +9,17 @@ class Pemasukan extends Model
     protected $fillable = [
         'tanggal', 'kategori', 'jenis_penjualan', 'nama_pelanggan', 'kuantitas_kg',
         'daerah_tujuan', 'sumber_dana', 'nominal', 'status', 'catatan_penolakan', 'id_user',
-        'keterangan',
+        'keterangan', 'id_karyawan',
     ];
 
     public function user()
     {
         return $this->belongsTo(User::class, 'id_user');
+    }
+
+    public function karyawan()
+    {
+        return $this->belongsTo(Karyawan::class, 'id_karyawan');
     }
 
     public function verifikasi(): void
